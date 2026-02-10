@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sales Leaderboard</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #ffffff;
+      padding: 20px;
+      color: #333;
+    }
+
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 800px;
+      margin-bottom: 15px;
+    }
+
+    .header-title {
+      font-size: 22px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-summary {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .sales-form-container {
+      max-width: 800px;
+      margin-bottom: 20px;
+    }
+
+    #sales-form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    #sales-form input {
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      flex: 1 1 120px;
+    }
+
+    #sales-form button {
+      padding: 8px 16px;
+      background-color: #2b5aed;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    #sales-form button:hover {
+      background-color: #1a3db8;
+    }
+
+    .leaderboard-item {
+      background-color: #2b5aed; /* Blue background */
+      color: white;
+      padding: 16px 24px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 800px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+
+    .agent-details h2 {
+      margin: 0 0 4px 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .agent-metrics {
+      display: flex;
+      align-items: center;
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    .metric-separator {
+      margin: 0 8px;
+    }
+
+    .chevron {
+      font-size: 20px;
+      font-weight: 300;
+    }
+
+    .leaderboard-item.rank-1 { background-color: gold; color: black; }
+    .leaderboard-item.rank-2 { background-color: silver; color: black; }
+    .leaderboard-item.rank-3 { background-color: #cd7f32; color: black; }
+  </style>
+</head>
+<body>
+
+  <div class="header-row">
+    <div class="header-title">
+       Today's Leaderboard
+    </div>
+    <div class="header-summary" id="total-summary">
+      Total Sales: 0 | Total Amount: Rs. 0.00
+    </div>
+  </div>
+  <div class="sales-form-container">
+    <h3>Add a Sale</h3>
+    <form id="sales-form">
+      <input type="text" name="agentName" placeholder="Agent Name" required />
+      <input type="number" step="0.01" name="saleAmount" placeholder="Sale Amount" required />
+      <input type="number" name="dealCount" placeholder="Number of Deals" required />
+      <button type="submit">Add Sale</button>
+    </form>
+  </div>
+  <div id="leaderboard-list"></div>
+
+  <script>
+    async function loadLeaderboard() {
+      try {
+        const res = await fetch("/api/leaderboard");
+        const data = await res.json();
+
+        const container = document.querySelector("#leaderboard-list");
+        const summaryElement = document.querySelector("#total-summary");
+
+        let totalSalesCount = 0;
+        let totalAmountSum = 0;
+
+        container.innerHTML = "";
+        data.forEach(agent => {
+        totalSalesCount += Number(agent.total_deals);       
+        totalAmountSum += Number(agent.total_sales);       
+
+        const card = document.createElement("div");
+        card.className = `leaderboard-item rank-${agent.rank <= 3 ? agent.rank : ""}`;
+
+        card.innerHTML = `
+            <div class="agent-details">
+            <h2>#${agent.rank} ${agent.agent_name}</h2>
+            <div class="agent-metrics">
+                <span>  ${agent.total_deals} deals</span>
+                <span class="metric-separator">|</span>
+                <span>  Rs. ${Number(agent.total_sales).toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+            </div>
+            </div>
+            <div class="chevron">⌵</div>
+        `;
+
+        container.appendChild(card);
+        });
+
+        summaryElement.innerHTML = `Total Deals: ${totalSalesCount} | Total Sales: Rs. ${totalAmountSum.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+
+      } catch (err) {
+        console.error("Error fetching leaderboard:", err);
+      }
+    }
+
+    const salesForm = document.querySelector("#sales-form");
+    salesForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const formData = new FormData(salesForm);
+      const saleData = {
+        agentName: formData.get("agentName"),
+        saleAmount: parseFloat(formData.get("saleAmount")),
+        dealCount: parseInt(formData.get("dealCount")),
+      };
+
+      try {
+        const res = await fetch("/api/sales", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(saleData),
+        });
+
+        if (!res.ok) throw new Error("Failed to add sale");
+
+        salesForm.reset();
+        loadLeaderboard();
+      } catch (err) {
+        console.error(err);
+        alert("Error adding sale. Check console for details.");
+      }
+    });
+    loadLeaderboard();
+  </script>
+</body>
+</html>
